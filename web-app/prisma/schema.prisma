@@ -1,0 +1,774 @@
+generator client {
+  provider   = "prisma-client-js"
+  engineType = "library"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id              String           @id @default(cuid())
+  name            String
+  email           String           @unique
+  phone           String
+  passwordHash    String
+  role            Role
+  active          Boolean          @default(true)
+  outletId        String?
+  employeeId      String?          @unique
+  homeBaseLat     Float?
+  homeBaseLong    Float?
+  lastLocationLat Float?
+  lastLocationLng Float?
+  idProofUrl      String?
+  profilePhotoUrl String?
+  hourlyRate      Float?           @default(0)
+  monthlyBaseSalary Float?         @default(0)
+  payPeriod       String?          @default("monthly")
+  joiningDate     DateTime?
+  ratingAvg       Float            @default(0)
+  consentGivenAt  DateTime?
+  preferredLanguage String?        @default("en")
+  refreshToken    String?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  auditLogs       AuditLog[]
+  deviceTokens    DeviceToken[]
+  createdJobs     Job[]            @relation("CreatedByUser")
+  assignedJobs    Job[]            @relation("TechnicianJobs")
+  jobEvents       JobEvent[]
+  locationPings   LocationPing[]
+  mediaAssets     MediaAsset[]
+  notifications   Notification[]
+  punches         Punch[]
+  scopedOutlets   SubAdminOutlet[]
+  completedTasks  TaskItem[]       @relation("TaskCompleter")
+  outlet          Outlet?          @relation("OutletUsers", fields: [outletId], references: [id])
+  skills          UserSkill[]
+  vendorId        String?
+  vendor          Vendor?          @relation("VendorUsers", fields: [vendorId], references: [id])
+  externalTechnician ExternalTechnician? @relation("ExternalTechUser")
+  invoices        Invoice[]
+  jobTimeEntries  JobTimeEntry[]
+  expenses        Expense[]        @relation("UserExpenses")
+  reviewedExpenses Expense[]       @relation("ExpenseReviewer")
+  conversations   ConversationParticipant[] @relation("UserConversations")
+  messages        Message[] @relation("UserMessages")
+  leaveRequests   LeaveRequest[]             @relation("UserLeaveRequests")
+  approvedLeaves  LeaveRequest[]             @relation("LeaveApprover")
+  attendanceRegularisations AttendanceRegularisation[] @relation("UserRegularisations")
+  approvedRegularisations AttendanceRegularisation[]  @relation("RegularisationApprover")
+
+  @@index([role])
+  @@index([email])
+}
+
+model UserSkill {
+  id        String  @id @default(cuid())
+  userId    String
+  jobTypeId String
+  jobType   JobType @relation(fields: [jobTypeId], references: [id], onDelete: Cascade)
+  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, jobTypeId])
+}
+
+model SubAdminOutlet {
+  id       String @id @default(cuid())
+  userId   String
+  outletId String
+  outlet   Outlet @relation(fields: [outletId], references: [id], onDelete: Cascade)
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, outletId])
+}
+
+model Outlet {
+  id              String           @id @default(cuid())
+  name            String
+  code            String           @unique
+  address         String
+  city            String
+  state           String
+  pincode         String
+  lat             Float
+  long            Float
+  contactPerson   String
+  primaryPhone    String
+  secondaryPhone  String?
+  email           String
+  operatingHours  Json
+  geoFenceRadius  Int              @default(100)
+  geoFencePolygon Json?
+  geoFenceStatus  GeoFenceStatus   @default(Pending)
+  active          Boolean          @default(true)
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  jobs            Job[]
+  subAdminScopes  SubAdminOutlet[]
+  users           User[]           @relation("OutletUsers")
+  amcContracts    AMCContract[]    @relation("AMCContractOutlets")
+  vendors         Vendor[]         @relation("VendorOutlet")
+
+  @@index([city])
+  @@index([active])
+}
+
+model JobType {
+  id              String           @id @default(cuid())
+  name            String
+  description     String
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  jobs            Job[]
+  userSkills      UserSkill[]
+}
+
+model Job {
+  id                 String              @id @default(cuid())
+  outletId           String
+  jobTypeId          String
+  priority           JobPriority         @default(Medium)
+  scheduledStart     DateTime?
+  scheduledEnd       DateTime?
+  scheduledDuration  String?
+  description        String
+  state              JobState            @default(Created)
+  isExternal         Boolean             @default(false)
+  technicianId       String?
+  rating             Float?
+  ratingComment      String?
+  completionOutcome  String?
+  completionType     CompletionType?
+  completionNotes    String?
+  startOtp           String?
+  otpExpiresAt       DateTime?
+  happyCode          String?
+  unhappyCode        String?
+  externalTicketId   Int?
+  externalTicketNo   String?
+  externalTicketData Json?
+  amcContractId      String?
+  vendorId           String?
+  isAmcOptOut        Boolean             @default(false)
+  createdBy          String
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+  actualDuration     Int?                // Total working time in minutes
+  isOverdue          Boolean             @default(false)
+  overdueReason      String?
+  estimatedTravelTimeMins Int?           // Estimated travel time in minutes from EnRoute
+  externalTechnician ExternalTechnician?
+  createdByUser      User                @relation("CreatedByUser", fields: [createdBy], references: [id])
+  jobType            JobType             @relation(fields: [jobTypeId], references: [id])
+  outlet             Outlet              @relation(fields: [outletId], references: [id])
+  technician         User?               @relation("TechnicianJobs", fields: [technicianId], references: [id])
+  events             JobEvent[]
+  mediaAssets        MediaAsset[]
+  onboardToken       OnboardToken?
+  tasks              TaskItem[]
+  amcContract        AMCContract?        @relation(fields: [amcContractId], references: [id])
+  vendor             Vendor?             @relation(fields: [vendorId], references: [id])
+  payment            Payment?
+  invoices           Invoice[]
+  amcConsumptions    AMCServiceConsumption[]
+  timeEntries        JobTimeEntry[]
+  locationPings      LocationPing[]
+  conversations      Conversation[]
+  expenses           Expense[]
+
+  @@index([outletId])
+  @@index([state])
+  @@index([technicianId])
+  @@index([createdAt])
+}
+
+model ExternalTechnician {
+  id                 String  @id @default(cuid())
+  jobId              String? @unique
+  name               String
+  phone              String
+  email              String?
+  alternateContact   String?
+  address            String?
+  companyName        String?
+  workSpecialization String?
+  idType             String?
+  idNumber           String?
+  idPhotoUrl         String?
+  selfieUrl          String?
+  ocrRawJson         Json?
+  isVerified         Boolean @default(false)
+  vendorId           String?
+  userId             String? @unique
+  notes              String?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @default(now()) @updatedAt
+  job                Job?    @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  vendor             Vendor? @relation(fields: [vendorId], references: [id])
+  user               User?   @relation("ExternalTechUser", fields: [userId], references: [id])
+}
+
+model JobEvent {
+  id        String   @id @default(cuid())
+  jobId     String
+  timestamp DateTime @default(now())
+  actorId   String
+  eventType String
+  details   Json?
+  lat       Float?
+  long      Float?
+  actor     User     @relation(fields: [actorId], references: [id])
+  job       Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@index([jobId])
+  @@index([timestamp])
+}
+
+model JobTimeEntry {
+  id          String    @id @default(cuid())
+  jobId       String
+  technicianId String
+  startTime   DateTime  @default(now())
+  endTime     DateTime?
+  durationMins Int?    
+  remarks     String?
+  job         Job       @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  technician  User      @relation(fields: [technicianId], references: [id])
+
+  @@index([jobId])
+  @@index([technicianId])
+}
+
+
+model TaskItem {
+  id            String       @id @default(cuid())
+  jobId         String
+  title         String
+  description   String?
+  isMandatory   Boolean      @default(false)
+  requiredMedia MediaType    @default(none)
+  sortOrder     Int          @default(0)
+  status        TaskStatus   @default(pending)
+  notes         String?
+  completedAt   DateTime?
+  completedBy   String?
+  mediaAssets   MediaAsset[] @relation("TaskMedia")
+  completer     User?        @relation("TaskCompleter", fields: [completedBy], references: [id])
+  job           Job          @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@index([jobId])
+}
+
+model MediaAsset {
+  id         String    @id @default(cuid())
+  url        String
+  type       AssetType
+  uploadedAt DateTime  @default(now())
+  uploadedBy String
+  capturedAt DateTime?
+  lat        Float?
+  long       Float?
+  exifJson   Json?
+  jobId      String?
+  taskItemId String?
+  job        Job?      @relation(fields: [jobId], references: [id])
+  taskItem   TaskItem? @relation("TaskMedia", fields: [taskItemId], references: [id])
+  uploader   User      @relation(fields: [uploadedBy], references: [id])
+
+  @@index([jobId])
+}
+
+
+
+model OnboardToken {
+  id        String   @id @default(cuid())
+  token     String   @unique @default(cuid())
+  jobId     String   @unique
+  used      Boolean  @default(false)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  job       Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+}
+
+model ApiKey {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  name      String
+  role      Role
+  outletId  String?
+  userId    String?
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([key])
+}
+
+model SystemSetting {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  value     String
+  label     String?
+  updatedAt DateTime @updatedAt
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String
+  action     String
+  targetType String
+  targetId   String
+  before     Json?
+  after      Json?
+  ipAddress  String?
+  createdAt  DateTime @default(now())
+  actor      User     @relation(fields: [actorId], references: [id])
+
+  @@index([actorId])
+  @@index([targetType, targetId])
+  @@index([createdAt])
+}
+
+model Punch {
+  id              String    @id @default(cuid())
+  userId          String
+  punchInAt       DateTime  @default(now())
+  punchOutAt      DateTime?
+  punchInLat      Float
+  punchInLong     Float
+  punchOutLat     Float?
+  punchOutLong    Float?
+  faceVerified    Boolean   @default(false)
+  faceConfidence  Float?
+  facePhotoUrl    String?
+  user            User      @relation(fields: [userId], references: [id])
+  regularisations AttendanceRegularisation[]
+
+  @@index([userId])
+  @@index([punchInAt])
+}
+
+model LocationPing {
+  id           String   @id @default(cuid())
+  userId       String
+  jobId        String?
+  lat          Float
+  long         Float
+  accuracy     Float?
+  speed        Float?
+  batteryLevel Float?
+  activityType String?  // e.g. "Stationary", "Moving"
+  isTampered   Boolean  @default(false)
+  isJailbroken Boolean  @default(false)
+  isVpnActive  Boolean  @default(false)
+  isCached     Boolean  @default(false)
+  recordedAt   DateTime @default(now())
+  createdAt    DateTime @default(now())
+  
+  user         User     @relation(fields: [userId], references: [id])
+  job          Job?     @relation(fields: [jobId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([recordedAt])
+  @@index([jobId])
+}
+
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String
+  type      NotificationType
+  title     String
+  body      String
+  data      Json?
+  read      Boolean          @default(false)
+  channel   String           @default("in_app")
+  createdAt DateTime         @default(now())
+  user      User             @relation(fields: [userId], references: [id])
+
+  @@index([userId, read])
+  @@index([createdAt])
+}
+
+model DeviceToken {
+  id        String   @id @default(cuid())
+  userId    String
+  token     String   @unique
+  platform  String
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+enum Role {
+  admin
+  hr
+  sub_admin
+  operations
+  outlet
+  internal_technician
+  external_technician
+  vendor
+}
+
+enum JobPriority {
+  Low
+  Medium
+  High
+  Urgent
+}
+
+enum JobState {
+  Created
+  Assigned
+  EnRoute
+  OnSite
+  InProgress
+  OnHold
+  AwaitingConfirmation
+  Completed
+  QRIssued
+  Onboarded
+  AwaitingRating
+  Cancelled
+  Accepted
+}
+
+enum CompletionType {
+  Full
+  Partial
+  Incomplete
+}
+
+enum NotificationType {
+  JobAssigned
+  JobReassigned
+  OtpGenerated
+  CodesGenerated
+  ExternalOnboarded
+  JobCompleted
+  JobUnsatisfied
+  LowRating
+  JobOverdue
+  PunchReminder
+  General
+}
+
+enum MediaType {
+  none
+  image
+  video
+  audio
+  any
+}
+
+
+
+enum AssetType {
+  image
+  video
+  audio
+  document
+}
+
+enum TaskStatus {
+  pending
+  completed
+  skipped
+}
+
+enum GeoFenceStatus {
+  Pending
+  Verified
+  Rejected
+}
+
+model AMCContract {
+  id              String      @id @default(cuid())
+  contractNumber  String      @unique
+  contractName    String?
+  isGlobal        Boolean     @default(false)
+  vendorId        String?
+  startDate       DateTime
+  endDate         DateTime
+  contractValue   Float?
+  totalServices   Int
+  usedServices    Int         @default(0)
+  status          AMCStatus   @default(Active)
+  terms           String?
+  notes           String?
+  documentUrls    String[]    @default([])
+  createdById     String?
+  isAccepted      Boolean     @default(false)
+  acceptedAt      DateTime?
+  acceptedBy      String?
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  outlets         Outlet[]    @relation("AMCContractOutlets")
+  vendor          Vendor?     @relation(fields: [vendorId], references: [id])
+  jobs            Job[]
+  consumptions    AMCServiceConsumption[]
+  invoices        Invoice[]
+
+  @@index([vendorId])
+  @@index([status])
+}
+
+enum AMCStatus {
+  Active
+  Expired
+  Suspended
+  Cancelled
+}
+
+model Vendor {
+  id                  String               @id @default(cuid())
+  name                String
+  contactPerson       String?
+  email               String?
+  phone               String?
+  address             String?
+  gstNumber           String?
+  isGlobal            Boolean              @default(true)
+  createdById         String?
+  outletId            String?
+  outlet              Outlet?              @relation("VendorOutlet", fields: [outletId], references: [id])
+  active              Boolean              @default(true)
+  termsAccepted       Boolean              @default(false)
+  portalToken         String?              @unique
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+  users               User[]               @relation("VendorUsers")
+  amcContracts        AMCContract[]
+  jobs                Job[]
+  invoices            Invoice[]
+  documents           VendorDocument[]
+  externalTechnicians ExternalTechnician[]
+}
+
+model VendorDocument {
+  id         String   @id @default(cuid())
+  vendorId   String
+  fileName   String
+  fileUrl    String
+  docType    String   // Registration, License, Insurance, Other
+  uploadedAt DateTime @default(now())
+  vendor     Vendor   @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+
+  @@index([vendorId])
+}
+
+model Payment {
+  id              String            @id @default(cuid())
+  jobId           String            @unique
+  amount          Float
+  paymentMethod   String
+  paidBy          String?
+  referenceNumber String?
+  paymentDate     DateTime          @default(now())
+  remarks         String?
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+  job             Job               @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  documents       PaymentDocument[]
+}
+
+model PaymentDocument {
+  id         String   @id @default(cuid())
+  paymentId  String
+  fileName   String
+  fileUrl    String
+  uploadedAt DateTime @default(now())
+  payment    Payment  @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+
+  @@index([paymentId])
+}
+
+model Invoice {
+  id            String       @id @default(cuid())
+  jobId         String
+  uploaderId    String?
+  vendorId      String?
+  amcContractId String?
+  fileUrl       String
+  type          InvoiceType  @default(Other)
+  amount        Float?
+  description   String?
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+  job           Job          @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  uploader      User?        @relation(fields: [uploaderId], references: [id])
+  vendor        Vendor?      @relation(fields: [vendorId], references: [id])
+  amcContract   AMCContract? @relation(fields: [amcContractId], references: [id])
+
+  @@index([jobId])
+  @@index([uploaderId])
+}
+
+enum InvoiceType {
+  ServiceInvoice
+  AMCInvoice
+  MaterialInvoice
+  WorkCompletionBill
+  ExpenseReceipt
+  PaymentProof
+  VendorInvoice
+  Other
+}
+
+model AMCServiceConsumption {
+  id            String      @id @default(cuid())
+  amcContractId String
+  jobId         String
+  technicianId  String?
+  vendorId      String?
+  servicesUsed  Int         @default(1)
+  remarks       String?
+  createdAt     DateTime    @default(now())
+
+  amcContract   AMCContract @relation(fields: [amcContractId], references: [id])
+  job           Job         @relation(fields: [jobId], references: [id])
+
+  @@index([amcContractId])
+  @@index([jobId])
+}
+
+model Conversation {
+  id        String   @id @default(cuid())
+  title     String?  // Optional, for group chats or job titles
+  type      ConversationType @default(Direct) // Direct, Group, JobBased
+  jobId     String?  // Optional link to a specific job context
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  participants ConversationParticipant[]
+  messages     Message[]
+  job          Job?      @relation(fields: [jobId], references: [id])
+}
+
+model ConversationParticipant {
+  id             String       @id @default(cuid())
+  conversationId String
+  userId         String
+  lastReadAt     DateTime?    // To calculate unread badges
+  joinedAt       DateTime     @default(now())
+  
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  user           User         @relation("UserConversations", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([conversationId, userId])
+}
+
+model Message {
+  id             String       @id @default(cuid())
+  conversationId String
+  senderId       String
+  content        String
+  messageType    MessageType  @default(Text) // Text, Image, SystemAlert
+  mediaUrl       String?
+  createdAt      DateTime     @default(now())
+  
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender         User         @relation("UserMessages", fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
+}
+
+enum ConversationType {
+  Direct
+  Group
+  JobBased
+}
+
+enum MessageType {
+  Text
+  Image
+  SystemAlert
+}
+
+model Expense {
+  id          String   @id @default(cuid())
+  userId      String
+  jobId       String?
+  amount      Float
+  category    String
+  reason      String
+  proofUrl    String?
+  status      ExpenseStatus @default(Pending)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  reviewedBy  String?
+  reviewNotes String?
+
+  user        User     @relation("UserExpenses", fields: [userId], references: [id])
+  job         Job?     @relation(fields: [jobId], references: [id])
+  reviewer    User?    @relation("ExpenseReviewer", fields: [reviewedBy], references: [id])
+
+  @@index([userId])
+  @@index([jobId])
+  @@index([status])
+}
+
+enum ExpenseStatus {
+  Pending
+  Approved
+  Rejected
+}
+
+enum LeaveType {
+  Sick
+  Casual
+  Paid
+  Unpaid
+}
+
+enum RequestStatus {
+  Pending
+  Approved
+  Rejected
+}
+
+model LeaveRequest {
+  id          String        @id @default(cuid())
+  userId      String
+  type        LeaveType
+  startDate   DateTime
+  endDate     DateTime
+  reason      String
+  status      RequestStatus @default(Pending)
+  approvedBy  String?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  user        User          @relation("UserLeaveRequests", fields: [userId], references: [id], onDelete: Cascade)
+  approver    User?         @relation("LeaveApprover", fields: [approvedBy], references: [id])
+
+  @@index([userId])
+  @@index([status])
+}
+
+model AttendanceRegularisation {
+  id                  String        @id @default(cuid())
+  userId              String
+  punchId             String?       // Optional: Links to an existing punch that needs correction
+  date                DateTime
+  requestedPunchInAt  DateTime?
+  requestedPunchOutAt DateTime?
+  reason              String
+  status              RequestStatus @default(Pending)
+  approvedBy          String?
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+
+  user                User          @relation("UserRegularisations", fields: [userId], references: [id], onDelete: Cascade)
+  punch               Punch?        @relation(fields: [punchId], references: [id])
+  approver            User?         @relation("RegularisationApprover", fields: [approvedBy], references: [id])
+
+  @@index([userId])
+  @@index([status])
+}

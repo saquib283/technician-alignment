@@ -1,0 +1,91 @@
+# ----------------------------------------------------------------------
+# IDE & OS
+# ----------------------------------------------------------------------
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# ----------------------------------------------------------------------
+# Environment Variables & Sensitive Data
+# ----------------------------------------------------------------------
+.env
+.env.*
+!.env.example
+!.env.sample
+*.pem
+*.key
+google-services.json
+GoogleService-Info.plist
+secrets.json
+key.properties
+*.keystore
+*.jks
+
+# ----------------------------------------------------------------------
+# Node.js / Next.js (Web App)
+# ----------------------------------------------------------------------
+node_modules/
+.pnp
+.pnp.js
+coverage/
+.next/
+out/
+.vercel/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Prisma & Local Databases
+*.db
+*.db-journal
+*.sqlite
+*.sqlite3
+
+# ----------------------------------------------------------------------
+# Flutter / Dart (Mobile App)
+# ----------------------------------------------------------------------
+.dart_tool/
+.packages
+.pub-cache/
+.pub/
+build/
+lib/generated_plugin_registrant.dart
+
+# ----------------------------------------------------------------------
+# Android Specific
+# ----------------------------------------------------------------------
+.gradle/
+captures/
+local.properties
+app/build/
+src/main/res/values/secrets.xml
+
+# ----------------------------------------------------------------------
+# iOS / Xcode Specific
+# ----------------------------------------------------------------------
+Pods/
+.symlinks/
+Flutter/Flutter.framework
+Flutter/Flutter.podspec
+Flutter/Generated.xcconfig
+Flutter/app.flx
+Flutter/app.zip
+Flutter/flutter_assets/
+Flutter/flutter_export_environment.sh
+ServiceDefinitions.json
+Runner/GeneratedPluginRegistrant.*
+*.xcworkspace/xcuserdata
+*.xcodeproj/xcuserdata
+*.xcworkspace/xcshareddata/WorkspaceSettings.xcsettings
+
+# ----------------------------------------------------------------------
+# Logs & Temp Files
+# ----------------------------------------------------------------------
+*.log
+tmp/
+temp/
+uploads/
